@@ -4,9 +4,9 @@ A [50C805 compatibility report](#compatibility-report-tcl-50c805-wi-fi) below co
 subset on the same AU02 build; it does not validate the complete debloat list in this folder.
 
 TCL C7K QD-Mini LED, device `G08`, model "Smart TV Pro", firmware `UTT2.250416.001 AU02`, MediaTek, about
-2.4 GB RAM. Three units have run this list: a 55C7K-UK on Wi-Fi (the first, see the header of `debloat.txt`), a
-50C7K on Ethernet in Poland and a C6K on Ethernet in Brazil (both below). Both halves work on this set: the
-debloat list and the Clean Your TV launcher as Home.
+2.4 GB RAM. Four units have run this list: a 55C7K-UK on Wi-Fi (the first, see the header of `debloat.txt`), a
+50C7K on Ethernet in Poland, a C6K on Ethernet in Brazil and a 65P89L on Ethernet in the EU (all three below).
+Both halves work on this set: the debloat list and the Clean Your TV launcher as Home.
 
 | File | What it is |
 |---|---|
@@ -201,8 +201,10 @@ back. This is a single-session report, not several days of use.
 
 **Different choices from the UK unit:** `com.tcl.ttvs` kept, for firmware updates. Netflix, YouTube, Chromecast
 and Assistant (`katniss`) kept; Prime Video, AirPlay (all three packages) and the soundbar updater disabled.
-Also disabled, as on the C755 and G08 US lists: `com.android.adservices.api`,
-`com.android.federatedcompute.services` and `com.android.ondevicepersonalization.services`.
+Also disabled on this unit, as the G08 US list does (`examples/tcl-g08-us-google-tv`):
+`com.android.adservices.api`, `com.android.federatedcompute.services` and
+`com.android.ondevicepersonalization.services`. Neither this folder's list nor the C755 one
+(`examples/tcl-c755-google-tv`) applies them, so add those three lines for the same result.
 
 What was checked on the TV: Home and the Input button's source panel after each batch, the Inputs menu (HDMI 1-4
 and Live TV), switching to HDMI 1 (`com.tcl.tv/.TVActivity` on top), D-pad from the dock into the grid, up to the
@@ -296,6 +298,54 @@ package stayed disabled (26 in user 0, the 25 from the list plus launcherx), Hom
 
 This is a two-session compatibility report, not several days with the list.
 
+## Compatibility report: TCL 85C81K, Netherlands, Wi-Fi
+
+TCL 85C81K QD-Mini LED (2025), model "Smart TV Pro", device `G08`, product `G08_4K_GB`, MediaTek `tcl9618` /
+`mt5896`, Google TV 14 (SDK 34), firmware `UTT2.250416.001 AU02` (software `V8-T653T01-LF1V641`, client type
+`TCL-EU-MT9653-S1`, as on the 65P89L), about 2.4 GB RAM, 32-bit only (`armeabi-v7a,armeabi`), on Wi-Fi. Set up
+on 7 November 2026 in one session from this list as the 75C81K report above applied it: 22 of its 32 entries, plus
+`com.android.adservices.api`, `com.android.federatedcompute.services` and
+`com.android.ondevicepersonalization.services` as on the 50C71K, in three batches with screenshots and the Input
+button's source panel checked between them. Then setupwraith, the launcher (built in Docker with
+`tools/docker-build.sh`, installed with `SKIP_BUILD=1 HOME_KEY_SERVICE=1`) and dreamx once the screensaver was
+switched to `com.gathin.tvhome/.ClockDream`. Rebooted once with ADB: every package stayed disabled (26 in user 0,
+the 25 the owner applied plus launcherx), Home came back as `com.gathin.tvhome/.MainActivity`, and Wi-Fi and port
+5555 were back within about 35 s. A final restart followed with Developer options off.
+
+**Different choices from the UK unit:** `com.tcl.ttvs` kept, for firmware updates, as on the C6K, 55P8K and
+50C71K. Also kept: Assistant (`katniss`), Netflix (both packages), Prime Video, YouTube, Chromecast, AirPlay,
+Miracast, MagiConnect/T-Cast, the game bar, the USB media player and gallery, T-Solo and the soundbar updater.
+
+- **setupwraith owned the saved Wi-Fi network** (`cname=com.google.android.tungsten.setupwraith`). Forgetting the
+  network and joining it again in Settings moved it to `com.android.tv.settings`; setupwraith was then disabled
+  without `FORCE_SETUPWRAITH` and the TV stayed on Wi-Fi.
+- **Network ADB**: switching on USB debugging alone opened port 5555 on Wi-Fi. At the end, after the owner
+  switched USB debugging off and restarted, `tools/adb-closed.py` still found 5555 open; with the main
+  Developer options switch off and one more restart it reported the port closed. Whether the first toggle had
+  not taken or the main switch is needed on this build was not established.
+- **Remote** (`BT_RC933B_B1`): `HOME_KEY_SERVICE=1` with `settings_key_keycodes` 83 and `app_keys` 4062
+  (Netflix), 190 (YouTube) and 4099 (Prime Video) in the theme, and the `AUTO_START` plus `appops write-settings`
+  line from the Install section. The owner confirmed Settings, Netflix, YouTube, Prime Video, Input, the mic,
+  Home, Back and volume on the real remote, and the four shortcut buttons again after the final restart with
+  debugging off. Held volume moves one step per press with the helper bound; the owner kept the buttons.
+- **A force-stop clears the helper's setting here, not only its binding**: after `am force-stop
+  com.gathin.tvhome`, `settings get secure enabled_accessibility_services` answered `null`, so the helper would
+  not have come back at the next boot either. Writing `com.gathin.tvhome/.HomeKeyService` back into
+  `enabled_accessibility_services`, with `accessibility_enabled` 1, bound it again at once.
+- **Input panel**: TCL's source panel (`com.tcl.suspension`) kept opening after every batch. Its TCL Channel and
+  User Guide shortcuts still show in the panel with `com.tcl.channelplus` and `com.tcl.ocean.instructions`
+  disabled.
+- **Hidden users** 10 and 11, as on the 75C81K: `com.android.tv.settings` shows as disabled there from the
+  factory, so `pm list packages -d` without `--user 0` lists it.
+- `wm size` shows the same factory override of 1920x1080, density 320.
+- **Measured** with `tools/bench.py` (`--keys 36 --series 3`), launcherx before and the reference launcher after,
+  with a theme of photos under `wallpaper_moods` and `app_glow` and `ambient_glow` off: focus movement p50 876 to
+  450 ms and p95 1264 to 462 ms, janky frames 1.55% to 0%, launcher PSS 109 to 24 MB and its idle CPU 3.2% to
+  0%. First-frame response p50 83 to 89 ms, and the launcher's cold start 448 to 634 ms, with that theme decoding
+  a 1920x1080 picture in true colour first.
+
+This is a single-session compatibility report, not several days with the list.
+
 ## Compatibility report: TCL 50C805, Wi-Fi
 
 Checked on 4 November 2026: retail model TCL 50C805, reported model `Smart TV Pro`, device `G08`,
@@ -346,3 +396,48 @@ operation. The cause was not established; this is not evidence of long-term YouT
 Later personal launcher/screensaver extensions are outside this reference-launcher report; the
 owner's follow-up covers that customized setup, not several days running an unmodified reference
 launcher.
+
+## Compatibility report: TCL 55C7K, Ethernet
+
+TCL 55C7K QD-Mini LED, model "Smart TV Pro", device `G08`, product `G08_4K_GB`, MediaTek `tcl9618` / `mt5896`,
+Google TV 14 (SDK 34), firmware `UTT2.250416.001 AU02` with the newer TCL software `V8-T653T01-LF1V643` (client
+type `TCL-EU-MT9653-S1`, security patch 5 December 2025), 32-bit only (`armeabi-v7a,armeabi`), on its built-in
+Ethernet port with Wi-Fi switched off. Set up on 28 November 2026 in one session from Windows with the PowerShell
+twins: 23 of this list's 32 entries in three batches with screenshots and the Input button's source panel checked
+between them, plus `com.android.adservices.api`, `com.android.federatedcompute.services` and
+`com.android.ondevicepersonalization.services` as on the 50C71K, and the preinstalled iQIYI (`com.iqiyi.i18n.tv`)
+and Google TV / Play Movies (`com.google.android.videos`) apps the owner does not use. Then setupwraith, the
+launcher (built locally with JDK 21, installed with `-HomeKeyService -RestoreKeyServices`) and dreamx once the
+screensaver was switched to `com.gathin.tvhome/.ClockDream`.
+
+**Different choices from the UK unit:** `com.tcl.ttvs` kept, for firmware updates. Also kept: Assistant
+(`katniss`), YouTube, YouTube Music, Prime Video, Chromecast, AirPlay, Miracast, MagiConnect/T-Cast, the game bar,
+the USB media player and gallery, T-Solo and the soundbar updater. Netflix (both packages) disabled.
+
+- **Two reboots**: after the three batches every package stayed disabled; after the launcher handover all
+  packages from the five batches plus launcherx were still disabled, Home came back as
+  `com.gathin.tvhome/.MainActivity`, `HomeKeyService` was bound again, the Clock screensaver was still set and the
+  TV was back on Ethernet.
+- **setupwraith owned the saved Wi-Fi networks** (`cname=com.google.android.tungsten.setupwraith`). The set is
+  wired and its Wi-Fi was off, so the owner agreed to lose them and it was disabled with `FORCE_SETUPWRAITH=1`;
+  Ethernet and ADB stayed up.
+- **No Samba TV on this unit**: `pm list features` has no `com.tcl.software.sambatv_acr`, `tv.samba.ssm.ui` is not
+  installed and no `SambaVideoService` runs. `ttvs` still runs TCL's own `BIService`, `TrackDataService`,
+  `UsagestService` and `IdentifierService` next to T-Cast and the updater.
+- **Remote** `BT_RC833A_B5`: every app button sends scancode 240 and shows as `KEY_UNKNOWN` in `getevent`; the
+  keycode is only in `logcat` (`TclKeyLayoutMap: mapKey ... usageCode=... ~ Result keyCode=...`), not in the
+  remote's `Vendor_0417_Product_0304.kl`. Netflix is 4062 (usage `0x0c0051`), Disney+ 4141 (`0x0c004d`), TCL
+  Channel 4020 (`0x0c0053`) and the blue film-strip button 4057 (`0x0c0058`, TCL's USB media player). With
+  `HOME_KEY_SERVICE` and `settings_key_keycodes` 83, `app_keys` `190:` SmartTube, `4099:` Prime Video,
+  `4020:com.tcl.ui_mediaCenter` and `4057:input:com.tcl.tvinput/.TvPassThroughService/HW15` all worked on the
+  real remote. `HW15` is HDMI 1 here (`dumpsys tv_input` lists it with `hdmi_port=1`). Disney+ kept opening
+  Disney+ by itself with launcherx off.
+- **Inputs**: TCL's source panel (`com.tcl.suspension`) kept opening after every batch; its TCL Channel and User
+  Guide shortcuts still show with `com.tcl.channelplus` and `com.tcl.ocean.instructions` disabled, as on the
+  85C81K.
+- **Google TV Remote protocol**: the phone-remote service was left alone, and a Home Assistant Android TV Remote
+  integration kept seeing the set and reported `com.gathin.tvhome` as the current app.
+- `wm size` shows the same factory override of 1920x1080, density 320.
+
+The held-volume behaviour with the helper bound was not measured on this unit. This is a single-session
+compatibility report, not several days with the list.

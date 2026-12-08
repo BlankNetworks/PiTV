@@ -1,8 +1,8 @@
 # Hisense SmartTV 4K FFM (device songshan, product songshan_emH_FFM, board m7632, MediaTek),
 # Android 11 / SDK 30, firmware RTT2.220118.001 / 01.00.05.04. The Android model string is
 # "SmartTV 4K FFM".
-# Also sold as the Hisense 50A6H4 (US), Hisense 65U6G and Hisense 65A6H: the third, fourth and fifth units
-# below.
+# Also sold as the Hisense 50A6H4 (US), Hisense 65U6G, Hisense 65A6H and Hisense 43A7K (Mexico): the third,
+# fourth, fifth and tenth units below.
 #
 # Apply:   TV_HOST=<tv ip> tools/disable.sh examples/hisense-smarttv-4k-ffm-android11/debloat.txt
 # Undo:    TV_HOST=<tv ip> tools/restore.sh examples/hisense-smarttv-4k-ffm-android11/debloat.txt com.google.android.apps.tv.launcherx
@@ -114,6 +114,90 @@
 #   AirPlay and the firmware updaters stayed on. Every package stayed disabled across both reboots.
 # - After "Revoke USB debugging authorizations", a detached `settings put global adb_enabled 0; reboot` started
 #   from the same ADB shell never ran (port 5555 stayed open); switching USB debugging off with the remote closed it.
+#
+# Eighth unit (Costa Rica; same device songshan, build RTT2.220118.001, security patch 2024-01-05, Android model
+# string "SmartTV 4K FFM"; retail model not checked). One session on 2026-11-05 with three reboots: this list plus
+# the commented partnersetup and feedback entries, applied in batches with a screenshot between them, then the
+# launcher. Nothing came disabled from the factory; storemode is installed, evservice and the VIDAA tab provider are
+# not. Notes from it:
+# - tools/disable.sh disabled gtvpai and disclaimercustomization without TVINPUT_ALLOW; every HDMI, AV and tuner
+#   input was still registered after the reboot.
+# - setupwraith owned a WPA3 copy of the SSID the TV was on; the active copy (WPA2) belonged to android.uid.system.
+#   FORCE_SETUPWRAITH=1 deleted only the WPA3 copy, and the TV stayed on Wi-Fi and ADB. Usage & diagnostics was
+#   switched off in Settings first.
+# - With launcherx still enabled, launcher/build-and-install.sh STOCK_LAUNCHER=none ran set-home-activity, which
+#   printed Success, and Home still resolved to launcherx: on this set the takeover needs launcherx disabled.
+# - A third-party app can claim HOME too: an old build of a cable operator's app (eu.motv.tv.MainActivity) listed
+#   itself under android.intent.category.HOME. Check cmd package query-activities before the takeover.
+# - With launcherx disabled and no key helper enabled, Home, Back, Input, the gear, Netflix and the Media button
+#   worked when pressed for real, and a held Volume Up ramped; YouTube, Prime Video, Disney+ and the Apps button
+#   (four squares) did nothing. logcat printed no interceptKeyTq line here, so the codes came from getevent -lt:
+#   YouTube KEY_FN_F4 (469), Prime Video KEY_FN_F3 (468), Disney+ KEY_ZOOMIN (418), Apps KEY_F18 (188), the gear
+#   KEY_NOTIFICATION. With HOME_KEY_SERVICE=1, app_keys scan:469:com.google.android.youtube.tv,
+#   scan:468:com.amazon.amazonvideo.livingroom, scan:418:com.disney.disneyplus and scan:188:library, and
+#   settings_key_keycodes 83 with settings_key_panel, all of them worked when pressed for real. HomeKeyService
+#   bound at once.
+# - Power-on goes FallbackHome, then the new launcher; the firmware does not put Live TV in front by itself.
+# - Private DNS (dns.adguard-dns.com) works; YouTube and the streaming apps still play.
+# - The owner also disabled iQIYI, Pluto TV, YouTube TV, Star+, Play Games, Google TV Movies, HiBrowser, TikTok,
+#   PBS and TED; voice, Chromecast, AirPlay, Miracast, DLNA and the firmware updaters stayed on.
+#
+# Ninth unit (US preloads; same device songshan, build RTT2.220118.001, incremental 00.00.00.53, security patch
+# 2025-06-01, Android model string "SmartTV 4K"; retail model not checked). Set up over 2026-11-06 and 2026-11-07,
+# in use since: this list plus the commented evservice, VIDAA tab provider, partnersetup and feedback entries, in four
+# batches with a reboot after each, then the launcher. Calendar provider, YouTube Music, HiBrowser and Play Games
+# came disabled from the factory; storemode is not installed. Notes from it:
+# - tools/disable.sh disabled gtvpai and disclaimercustomization without TVINPUT_ALLOW; the `dumpsys tv_input`
+#   ids (HDMI 1-4, composite, both tuners, AirPlay and the apps' inputs) were identical after the reboot.
+# - setupwraith owned an older saved copy of the network; the active one belonged to android.uid.system, so
+#   FORCE_SETUPWRAITH=1 deleted only that copy and the TV stayed on Wi-Fi and ADB. This Google TV Settings has no
+#   Device Preferences: Usage & Diagnostics is under Privacy, and `am start -a
+#   com.google.android.settings.USAGE_AND_DIAGNOSTICS_SETTING -p com.google.android.tungsten.setupwraith` opens it.
+# - With launcherx disabled and no key helper, Home, Back, Input and the Netflix, YouTube, Prime Video and Disney+
+#   buttons worked when pressed for real and a held volume ramped, but the gear did nothing, on Home or in an app
+#   (unlike the third and sixth to eighth units). Each press logs `TvNotificationPanel: Not launching notification
+#   handler activity ... TOGGLE_NOTIFICATION_HANDLER_PANEL`; `log.tag` is E here, so no interceptKeyTq line shows.
+# - The SmartRC is two input devices: volume comes from "SmartRC Keypad", the gear (KEY_NOTIFICATION), Back, Home
+#   and the D-pad from "SmartRC Consumer Control". `getevent -lt` shows one DOWN and one UP for a 6 s volume hold,
+#   no kernel repeat, so the ramp is Android's own key repeat.
+# - INPUT_KEY_SERVICE=1 with app_keys 83:com.android.tv.settings made the gear work everywhere, but a held volume
+#   then stepped once per press. consume_volume_keys did not bring the repeat back: `dumpsys audio` showed every
+#   adjustSuggestedStreamVolume from android/WindowManager and none from com.gathin.tvhome, so the helper never saw
+#   the volume key. key_filter false brought the ramp back and the gear went dead again.
+# - Standby with an app in front killed the launcher and its helper, but left the helper on the enabled list, under
+#   `Crashed services`, so restore_key_services saw nothing missing (docs/TROUBLESHOOTING.md, "Accessibility helper
+#   enabled but the remote button does nothing"). After a power cut, and again after a plain reboot, the helper
+#   stayed under `Binding services`, neither bound nor crashed, with no record in `dumpsys activity services`;
+#   rewriting the enabled list did not clear it, a reinstall did, and so did a force stop of the launcher
+#   followed by Home with restore_key_services on.
+# - The owner kept no key helper, to keep the held-volume ramp.
+# - The owner also disabled Google TV Movies and both VIDAA apps (net.vidaatv.*); streaming apps, voice,
+#   Chromecast, AirPlay, DLNA and the firmware updaters stayed on.
+#
+# Tenth unit: the Hisense 43A7K (Mexico; same device songshan and board m7632, product songshan, build
+# RTT2.220118.001, incremental 00.00.00.47, security patch 2024-03-01, Android model string "SmartTV 4K"). A network
+# update check on 2026-12-01 found nothing newer for its region. In use with the list since 2026-12-01: this list
+# plus the commented evservice and feedback entries, then a third-party launcher. Notes from it:
+# - The owner had first removed 18 packages with `pm uninstall --user 0`; they were brought back and disabled with
+#   tools/disable.sh instead, so the undo is tools/restore.sh. Nothing on the set is uninstalled now.
+# - tools/disable.sh disabled gtvpai and disclaimercustomization without TVINPUT_ALLOW; setupwraith was already
+#   disabled when the list was applied.
+# - Rebooted with the list applied: every package stayed disabled, Home went to the installed launcher and Wi-Fi
+#   came back on its own.
+# - With launcherx disabled and no key helper, Home (keycode 3, scancode 172), Input (178/184), the Media button
+#   (335/226, opens the USB Media Center) and a held volume ramp worked when pressed for real. The gear (83/598) did
+#   nothing, as on the ninth unit (TOGGLE_NOTIFICATION_HANDLER_PANEL resolves to nothing). YouTube (293/469), Prime
+#   Video (295/468), Disney+ (607/418) and Tubi (606/419) reach com.hisense.tv.smartsense's GlobalKeyReceiver and
+#   open nothing, YouTube included while it is enabled. Netflix (265/470) only sends the com.hisense.tv.NETFLIX
+#   broadcast. logcat prints the interceptKeyTq line here.
+# - Voice works: the Assistant opens YouTube. Asked for an app that is disabled, it opens that app's Play Store page
+#   rather than enabling it.
+# - The owner also disabled hisense.alexa, HiBrowser, the VIDAA app (net.vidaatv.android.tv), vt.tv.homekitproxy,
+#   the calendar sync adapter, the print spooler, TalkBack, YouTube Music, Google TV Movies, Play Games and the
+#   unused streaming apps (Netflix, Prime Video, Disney+). Chromecast, AirPlay, Miracast, DLNA, voice and the
+#   firmware updaters stayed on.
+# - Network debugging was switched off with the remote once the session was done (Developer options), and
+#   tools/adb-closed.py reported port 5555 closed. The owner turns it on only to update the launcher.
 
 # Retail / store demo
 com.hisense.storemode
