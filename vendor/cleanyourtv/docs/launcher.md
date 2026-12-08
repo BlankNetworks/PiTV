@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md#the-launcher)
 
-A small native home screen for Android TV: **about 572 KB**, plain Java, built for TVs with 1 GB of RAM.
+A small native home screen for Android TV: **about 609 KB**, plain Java, built for TVs with 1 GB of RAM.
 No blur, no video, no network permission, no background services. This page has the details the
 README leaves out: settings, languages, remote keys and building it yourself. Every key a theme can
 set is in [`themes/README.md`](../themes/README.md#keys), and the opt-in switches with their
@@ -20,6 +20,21 @@ The **TV** needs Android 8.0 (API 26) or newer: `minSdk` is a compile-time floor
 It needs JDK 17 and Android SDK platform 34. On macOS: `brew install openjdk@17 android-commandlinetools`
 and `sdkmanager "platforms;android-34" "build-tools;34.0.0"`. On Linux the install script finds
 `~/Android/Sdk` and the `java` on your PATH.
+
+The build reads one project property, `launcherApplicationId`
+([`launcher/app/build.gradle`](../launcher/app/build.gradle)), and answers `com.gathin.tvhome` when it is
+not passed. It exists because some firmware only accepts a package name it allowlists as Home, so those
+sets are built under another id - `com.ts.launcher` on China-market Xiaomi, `com.coocaa.tvhome` on a
+Coocaa. `launcher/build-and-install.sh` builds and installs the default id, and takes another one itself:
+`LAUNCHER_APPLICATION_ID=com.ts.launcher launcher/build-and-install.sh` (the PowerShell twin's
+`-LauncherApplicationId`) builds the APK under it and addresses it in the steps after - the start check,
+the Home handover, the accessibility grants - instead of the default. It is opt-in with no detection: the
+allowlist is a property of the installed launcher, so nothing tells a China set from a global one
+beforehand. The classes do not follow the id, so the component reads
+`com.ts.launcher/com.gathin.tvhome.MainActivity`, and the scripts spell the class out when the two names
+differ. Building outside the script still works: `./gradlew assembleRelease -PlauncherApplicationId=<id>`
+leaves the APK in `launcher/app/build/outputs/apk/release/app-release.apk`. The
+[device notes](devices/) and [Troubleshooting](TROUBLESHOOTING.md) name the id each such set wants.
 
 ## Configure
 
@@ -47,6 +62,19 @@ Click **Settings** for the TV's own settings. Hold OK on it for its menu:
   With `tile_menu` (on by default since 3.3), holding OK on a tile offers **Move**, which picks that app up straight away.
 - **Restart…** while `HomeKeyService` runs, which opens the system power menu (a launcher may not
   restart the TV itself).
+
+**The tile menu.** With `tile_menu` (on by default since 3.3), holding OK on a tile - or pressing the
+remote's Menu key - opens a small menu: **Add to dock** on a tile outside the dock, **Replace with
+another app** on one already in it (both with `dock_row`), then **Move**, **Remove from Home** (with the
+app library) and **App info** where the firmware has that page. Add to dock asks for a dock place and
+swaps the app into it; Replace asks for the app instead, and the two swap places. Back goes a step back,
+and from the first step it leaves the menu. An empty dock place has no menu.
+
+**Edit dock** (the Settings menu row, with `dock_row`) starts the same mode from the other end: focus begins
+on the dock, OK on a place dims the other places, and focus moves on to the grid, where OK on any tile swaps
+that app into the chosen place and ends the mode. Arrows move focus as usual, and an app under OK is never
+opened while the mode is on. Back goes one step back - from choosing the app to choosing the place, then out
+of the mode - and leaving the mode is where the new order is saved, so Back twice is a way out without a swap.
 
 The launcher's own page has these rows, top to bottom:
 
@@ -76,9 +104,9 @@ home picker.
 
 ## Languages
 
-English, German, Danish, Spanish, Latin American Spanish, Catalan, French, Russian, Serbian (Latin), Polish, Czech, Italian, Portuguese,
+English, German, Danish, Spanish, Latin American Spanish, Catalan, French, Russian, Serbian (Latin), Slovenian, Polish, Czech, Italian, Portuguese,
 Turkish, Arabic, Hebrew, Simplified Chinese, Traditional Chinese (Taiwan), Thai, Finnish, Vietnamese,
-Bangla, Indonesian, Norwegian Bokmål, Swedish, Dutch, Uzbek (Latin), Ukrainian, Korean and Asturian. The launcher follows the TV's language. Android 13+ can set it for the launcher
+Bangla, Indonesian, Norwegian Bokmål, Swedish, Dutch, Uzbek (Latin), Ukrainian, Japanese, Korean, Asturian, Hungarian, Slovenian, Japanese, Greek and Slovak. The launcher follows the TV's language. Android 13+ can set it for the launcher
 alone: `tools/tv.py 'cmd locale set-app-locales com.gathin.tvhome --locales ca'`.
 
 Hebrew mirrors the layout:
@@ -120,12 +148,14 @@ tools/tv.py 'settings put secure screensaver_components com.gathin.tvhome/.Clock
 - A `hold:` prefix on an `app_keys` entry gives that button a second app: a normal press opens the
   unprefixed app, holding for half a second opens the hold one (by keycode or `hold:scan:...`). An entry can
   name an activity (`package/.Activity`), such as an add-on's quick bar, instead of the app's launcher entry.
-  A `front:` prefix sets what a tap opens while that button's own app is already in front (`HomeKeyService`
-  only).
+  A `front:` prefix sets what a tap opens while that button's own app is already in front. It needs
+  `HomeKeyService` bound (`HOME_KEY_SERVICE=1`); `InputKeyService` follows it then.
 - In place of an app, an `app_keys` entry can name an action: `back`, `home`, `recents`, `mute`, `sleep`
   (standby, Android 9 and later), `screensaver`, `settings`, `wifi`, `library` (Home with the App library
   open, for a remote's Apps button; needs `app_library`) or `ignore` (the button does nothing), so a spare
-  colour button can mute the TV or, held, put it in standby.
+  colour button can mute the TV or, held, put it in standby. `action:<intent action>` starts that intent
+  action, for a vendor screen that closes itself unless opened by it, such as TCL's picture panel
+  (`action:android.settings.DISPLAY_SETTINGS`).
 - `HOME_KEY_SERVICE=1` also fixes sticks whose Home key sends ALL_APPS, and opens Settings from the remote's
   **gear** button, even one Android does not map (scancodes or keycodes in config.xml).
 - With `settings_key_panel` the gear opens a [small quick settings panel](quick-settings-panel.jpg)
