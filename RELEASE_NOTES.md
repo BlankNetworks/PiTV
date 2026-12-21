@@ -1,3 +1,12 @@
+# 0.2.11 PiTV release
+
+Prepared December 21, 2026.
+
+- Proposes the reviewed CleanYourTV v3.8.0 snapshot at `2e51b2920d3c1162cdc1cbbcb760ff745a34e29a`. Review the catalog, tool changes, profile notes and TV safety before merging.
+- No new automatic TV cleanup recipe is approved by this proposal.
+
+---
+
 # 0.2.10 PiTV release
 
 Prepared November 8, 2026.

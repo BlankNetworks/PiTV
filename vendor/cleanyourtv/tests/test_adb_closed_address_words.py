@@ -49,6 +49,8 @@ def stand_in(address, timeout=None, *args, **kwargs):
     answer = answers.get(str(address[1]), "refused")
     if answer == "silent":
         raise socket.timeout("timed out")
+    if answer == "unresolved":
+        raise socket.gaierror(socket.EAI_NONAME, "Name or service not known")
     if answer == "refused":
         raise ConnectionRefusedError(61, "Connection refused")
     return socket.socket()
@@ -157,16 +159,15 @@ class AnAddressThatIsNotOneTest(unittest.TestCase):
                                   f"{word} is an address this check takes and was refused")
 
     def test_a_name_that_really_does_not_resolve_keeps_its_own_words(self):
-        # The control for the branch above: a hostname that is not a flag still reaches the network, and
-        # its answer is about the TV's power rather than about the command line. .invalid never resolves
-        # (RFC 2606), so this runs offline and online alike.
-        result = subprocess.run([sys.executable, "-I", str(SCRIPT), "tv.invalid"],
-                                capture_output=True, text=True, timeout=30, env=env_with())
+        # A valid hostname reaches the connection attempt. Inject the lookup failure:
+        # real DNS can stall or be synthesized by a VPN even for a reserved .invalid name.
+        result = check_tv("tv.invalid", tv="5555=unresolved")
         self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
         self.assertEqual("", result.stdout)
         self.assertIn("could not check tv.invalid:5555", result.stderr)
         self.assertIn("Is the TV on and on this network?", result.stderr)
         self.assertNotIn("that is a flag", result.stderr)
+        self.assertEqual(["[stand-in] connect tv.invalid:5555"], asked(result))
 
     def test_help_on_its_own_still_prints_the_text(self):
         # -h and --help were already read before the address is judged; this change must not turn them
@@ -178,6 +179,17 @@ class AnAddressThatIsNotOneTest(unittest.TestCase):
                 self.assertIn("Check that the TV's network ADB port is closed", result.stderr)
                 self.assertNotIn("that is a flag", result.stderr)
                 self.assertEqual([], asked(result))
+
+    def test_a_bracket_left_open_or_text_after_it_is_named(self):
+        # `[2001:db8::1]x` dropped the x and asked 2001:db8::1:5555, and `[2001:db8::1` went to the
+        # lookup as a host named with the bracket: neither is the address that was typed.
+        for word in ("[2001:db8::1]x", "[2001:db8::1"):
+            with self.subTest(word=word):
+                result = check_tv(word, tv="5555=refused")
+                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                self.assertEqual([], asked(result))
+                self.assertIn("not the TV's address", result.stderr)
+                self.assertNotIn("is closed", result.stdout)
 
     def test_an_ipv6_address_still_is_one(self):
         # The control: a bracketed address with a port is an address, and is asked as one.
@@ -222,6 +234,62 @@ class TheCommandLineItAlreadyTookTest(unittest.TestCase):
         self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
         self.assertIn("not a port number: 'abc'", result.stderr)
         self.assertEqual([], asked(result))
+
+
+class BlankAndPaddedAddressTest(unittest.TestCase):
+    """A port with no address, or whitespace around the address, must not reach a socket as an empty or padded host."""
+
+    def test_a_port_with_no_address_or_empty_brackets_is_refused_without_connecting(self):
+        for word in (":5555", "[]:5555", "[]", "[ ]:5555", " :5555 "):
+            with self.subTest(word=word):
+                result = check_tv(word, tv="5555=refused")
+                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                self.assertEqual("", result.stdout)
+                self.assertEqual([], asked(result))
+                self.assertIn("has no address", result.stderr)
+
+    def test_a_tv_host_with_no_address_is_refused_without_connecting(self):
+        for word in (":5555", "[]:5555", "[]"):
+            with self.subTest(word=word):
+                result = check_tv(tv="5555=refused", env=env_with(TV_HOST=word))
+                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                self.assertEqual("", result.stdout)
+                self.assertEqual([], asked(result))
+                self.assertIn("has no address", result.stderr)
+
+    def test_a_blank_whitespace_address_prints_usage_and_connects_nowhere(self):
+        for label, args, env in (
+            ("argv", ("   ",), env_with()),
+            ("env", (), env_with(TV_HOST="  \n")),
+        ):
+            with self.subTest(source=label):
+                result = check_tv(*args, tv="5555=refused", env=env)
+                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                self.assertEqual("", result.stdout)
+                self.assertEqual([], asked(result))
+                self.assertIn("usage: adb-closed.py", result.stderr)
+
+    def test_spaces_around_the_address_are_stripped(self):
+        for word, want in ((f" {TV} ", f"{TV}:5555"), (f" {TV}:5877\n", f"{TV}:5877")):
+            with self.subTest(word=word):
+                result = check_tv(word, tv="5555=refused,5877=refused")
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual([f"[stand-in] connect {want}"], asked(result))
+                self.assertEqual(f"{want} is closed: the TV refused the connection.\n", result.stdout)
+
+    def test_spaces_around_loopback_still_count_as_this_computer(self):
+        result = check_tv(" 127.0.0.1 ", tv="5555=refused")
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertEqual("", result.stdout)
+        self.assertIn("this computer", result.stderr)
+
+    def test_spaces_around_loopback_tv_host_still_guard_against_relay_port(self):
+        result = check_tv(TV, tv="15556=refused,5555=open",
+                          env=env_with(TV_HOST=" 127.0.0.1 ", TV_PORT="15556"))
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertEqual("", result.stdout)
+        self.assertEqual([], asked(result))
+        self.assertIn("is a relay's port", result.stderr)
 
 
 if __name__ == "__main__":
